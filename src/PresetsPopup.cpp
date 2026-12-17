@@ -1,5 +1,6 @@
 #include "PresetsPopup.hpp"
 #include <Geode/ui/Notification.hpp>
+#include <Geode/ui/BasedButtonSprite.hpp>
 
 // Helper sicuro per creare sprite con fallback automatico (zero rischi di crash)
 static CCNode* createSafeIconSprite(char const* frameName, char const* fallbackLabel, float scale) {
@@ -10,6 +11,47 @@ static CCNode* createSafeIconSprite(char const* frameName, char const* fallbackL
     }
     auto btnSpr = ButtonSprite::create(fallbackLabel, "goldFont.fnt", "GJ_button_04.png", 0.6f);
     btnSpr->setScale(0.45f);
+    return btnSpr;
+}
+
+// Pulsante circolare blu in stile GD con vera matita per rinominare il preset
+static CCNode* createPencilButton() {
+    auto container = CCNode::create();
+    container->setContentSize({24.f, 24.f});
+    container->setAnchorPoint({0.5f, 0.5f});
+
+    auto draw = CCDrawNode::create();
+    draw->setPosition({12.f, 12.f});
+    draw->setRotation(-45.f);
+
+    // Punta in legno
+    CCPoint cone[3] = { ccp(-10.f, 0.f), ccp(-4.f, -3.5f), ccp(-4.f, 3.5f) };
+    draw->drawPolygon(cone, 3, ccc4f(1.f, 0.89f, 0.70f, 1.f), 0.6f, ccc4f(0.15f, 0.15f, 0.15f, 0.9f));
+
+    // Mina scura
+    CCPoint lead[3] = { ccp(-10.f, 0.f), ccp(-7.5f, -1.5f), ccp(-7.5f, 1.5f) };
+    draw->drawPolygon(lead, 3, ccc4f(0.15f, 0.15f, 0.15f, 1.f), 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+
+    // Corpo giallo della matita
+    CCPoint body[4] = { ccp(-4.f, -3.5f), ccp(5.f, -3.5f), ccp(5.f, 3.5f), ccp(-4.f, 3.5f) };
+    draw->drawPolygon(body, 4, ccc4f(1.f, 0.82f, 0.18f, 1.f), 0.6f, ccc4f(0.15f, 0.15f, 0.15f, 0.9f));
+
+    // Riflesso chiaro centrale
+    CCPoint stripe[4] = { ccp(-4.f, -1.1f), ccp(5.f, -1.1f), ccp(5.f, 1.1f), ccp(-4.f, 1.1f) };
+    draw->drawPolygon(stripe, 4, ccc4f(1.f, 0.92f, 0.50f, 1.f), 0.f, ccc4f(0.f, 0.f, 0.f, 0.f));
+
+    // Fascetta metallica
+    CCPoint ferrule[4] = { ccp(5.f, -3.5f), ccp(7.5f, -3.5f), ccp(7.5f, 3.5f), ccp(5.f, 3.5f) };
+    draw->drawPolygon(ferrule, 4, ccc4f(0.82f, 0.84f, 0.88f, 1.f), 0.6f, ccc4f(0.15f, 0.15f, 0.15f, 0.9f));
+
+    // Gomma rosa
+    CCPoint eraser[4] = { ccp(7.5f, -3.5f), ccp(10.5f, -3.5f), ccp(10.5f, 3.5f), ccp(7.5f, 3.5f) };
+    draw->drawPolygon(eraser, 4, ccc4f(0.98f, 0.48f, 0.56f, 1.f), 0.6f, ccc4f(0.15f, 0.15f, 0.15f, 0.9f));
+
+    container->addChild(draw);
+
+    auto btnSpr = CircleButtonSprite::create(container, CircleBaseColor::Blue, CircleBaseSize::Small);
+    btnSpr->setScale(0.75f);
     return btnSpr;
 }
 
@@ -70,23 +112,29 @@ bool PresetsPopup::init() {
     listBg->setOpacity(95);
     listBg->setContentSize({380.f, 200.f});
     listBg->setPosition({winSize.width / 2.f, winSize.height / 2.f - 4.f});
-    m_mainLayer->addChild(listBg);
+    m_mainLayer->addChild(listBg, 0);
 
+    // Centra esattamente la ScrollLayer dentro listBg (fix ancoraggio Geode 6.1.0)
     m_scrollLayer = ScrollLayer::create({374.f, 194.f});
-    m_scrollLayer->setPosition({winSize.width / 2.f - 187.f, winSize.height / 2.f - 101.f});
-    m_mainLayer->addChild(m_scrollLayer);
+    m_scrollLayer->ignoreAnchorPointForPosition(false);
+    m_scrollLayer->setAnchorPoint({0.5f, 0.5f});
+    m_scrollLayer->setPosition({winSize.width / 2.f, winSize.height / 2.f - 4.f});
+    m_scrollLayer->m_contentLayer->ignoreAnchorPointForPosition(false);
+    m_scrollLayer->m_contentLayer->setAnchorPoint({0.f, 0.f});
+    m_scrollLayer->m_contentLayer->setPositionX(0.f);
+    m_mainLayer->addChild(m_scrollLayer, 1);
 
     m_emptyLabel = CCLabelBMFont::create("No presets saved yet!", "goldFont.fnt");
     m_emptyLabel->setScale(0.65f);
-    m_emptyLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f});
-    m_mainLayer->addChild(m_emptyLabel);
+    m_emptyLabel->setPosition({winSize.width / 2.f, winSize.height / 2.f - 4.f});
+    m_mainLayer->addChild(m_emptyLabel, 2);
 
     // Pulsante "+" in basso a destra per aggiungere subito un nuovo preset
     auto addSpr = createSafeIconSprite("GJ_plusBtn_001.png", "+", 0.72f);
     auto addBtn = CCMenuItemSpriteExtra::create(addSpr, this, menu_selector(PresetsPopup::onAddNew));
     auto bottomMenu = CCMenu::createWithItem(addBtn);
     bottomMenu->setPosition({winSize.width - 26.f, 24.f});
-    m_mainLayer->addChild(bottomMenu);
+    m_mainLayer->addChild(bottomMenu, 3);
 
     refreshList();
     return true;
@@ -98,25 +146,29 @@ void PresetsPopup::refreshList() {
 
     m_emptyLabel->setVisible(presets.empty());
 
-    float rowHeight = 56.f;
+    float rowHeight = 60.f;
     float gap = 5.f;
     float width = m_scrollLayer->getContentWidth();
-    float totalHeight = std::max(m_scrollLayer->getContentHeight(), presets.size() * (rowHeight + gap) + gap);
+    float totalHeight = std::max(
+        m_scrollLayer->getContentHeight(),
+        static_cast<float>(presets.size()) * (rowHeight + gap) + gap
+    );
 
     m_scrollLayer->m_contentLayer->setContentSize({width, totalHeight});
 
     for (size_t i = 0; i < presets.size(); ++i) {
         auto row = createPresetRow(i, presets[i], width - 8.f);
-        float yPos = totalHeight - (i + 1) * (rowHeight + gap) + gap / 2.f;
+        float yPos = totalHeight - gap - static_cast<float>(i + 1) * rowHeight - static_cast<float>(i) * gap;
         row->setPosition({4.f, yPos});
         m_scrollLayer->m_contentLayer->addChild(row);
     }
 
+    m_scrollLayer->m_contentLayer->setPositionX(0.f);
     m_scrollLayer->moveToTop();
 }
 
 CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, float width) {
-    float height = 56.f;
+    float height = 60.f;
     auto node = CCNode::create();
     node->setContentSize({width, height});
 
@@ -128,8 +180,8 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
     // 1. Nome del preset in alto a sinistra
     auto nameLabel = CCLabelBMFont::create(preset.name.c_str(), "goldFont.fnt");
     nameLabel->setAnchorPoint({0.f, 0.5f});
-    nameLabel->setPosition({12.f, height - 14.f});
-    nameLabel->limitLabelWidth(190.f, 0.55f, 0.32f);
+    nameLabel->setPosition({12.f, height - 15.f});
+    nameLabel->limitLabelWidth(190.f, 0.55f, 0.30f);
     node->addChild(nameLabel);
 
     // 2. Tutte e 9 le icone del preset con colori e glow salvati
@@ -150,8 +202,8 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
         {preset.jetpack, IconType::Jetpack}
     };
 
-    float startX = 20.f;
-    float spacing = 22.f;
+    float startX = 22.f;
+    float spacing = 21.5f;
     for (size_t k = 0; k < icons.size(); ++k) {
         auto player = SimplePlayer::create(icons[k].first);
         player->updatePlayerFrame(icons[k].first, icons[k].second);
@@ -163,8 +215,8 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
             player->disableGlowOutline();
         }
         player->updateColors();
-        player->setScale(0.55f);
-        player->setPosition({startX + k * spacing, 19.f});
+        player->setScale(0.50f);
+        player->setPosition({startX + static_cast<float>(k) * spacing, 21.f});
         node->addChild(player);
     }
 
@@ -177,7 +229,7 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
     auto upSpr = createSafeIconSprite("edit_upBtn_001.png", "^", 0.65f);
     auto upBtn = CCMenuItemSpriteExtra::create(upSpr, this, menu_selector(PresetsPopup::onMoveUp));
     upBtn->setTag(static_cast<int>(index));
-    upBtn->setPosition({width - 145.f, height / 2.f + 11.f});
+    upBtn->setPosition({width - 144.f, height / 2.f + 11.f});
     upBtn->setEnabled(index > 0);
     if (index == 0) upBtn->setOpacity(100);
     menu->addChild(upBtn);
@@ -185,7 +237,7 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
     auto downSpr = createSafeIconSprite("edit_downBtn_001.png", "v", 0.65f);
     auto downBtn = CCMenuItemSpriteExtra::create(downSpr, this, menu_selector(PresetsPopup::onMoveDown));
     downBtn->setTag(static_cast<int>(index));
-    downBtn->setPosition({width - 145.f, height / 2.f - 11.f});
+    downBtn->setPosition({width - 144.f, height / 2.f - 11.f});
     bool isLast = (index + 1 >= PresetManager::get()->getPresets().size());
     downBtn->setEnabled(!isLast);
     if (isLast) downBtn->setOpacity(100);
@@ -205,8 +257,8 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
     updateBtn->setPosition({width - 80.f, height / 2.f});
     menu->addChild(updateBtn);
 
-    // Pulsante Matita / Modifica per rinominare il preset
-    auto editSpr = createSafeIconSprite("GJ_createBtn_001.png", "Edit", 0.42f);
+    // Pulsante Matita per rinominare il preset
+    auto editSpr = createPencilButton();
     auto editBtn = CCMenuItemSpriteExtra::create(editSpr, this, menu_selector(PresetsPopup::onRename));
     editBtn->setTag(static_cast<int>(index));
     editBtn->setPosition({width - 48.f, height / 2.f});
