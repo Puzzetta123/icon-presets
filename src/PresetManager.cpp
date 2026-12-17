@@ -1,4 +1,5 @@
 #include "PresetManager.hpp"
+#include "MoreIconsAPI.hpp"
 
 PresetManager* PresetManager::get() {
     static PresetManager instance;
@@ -40,17 +41,24 @@ IconPreset PresetManager::captureCurrentIcons(std::string const& name) {
     p.colorGlow = gm->getPlayerGlowColor();
     p.glowEnabled = gm->getPlayerGlow();
 
-    // Se è presente la mod More Icons (usata da molti pack come Cryogen), salva anche gli ID testuali
-    if (auto moreIcons = Loader::get()->getLoadedMod("hiimjustin000.more_icons")) {
-        p.customCube = moreIcons->getSavedValue<std::string>("icon-cube", "");
-        p.customShip = moreIcons->getSavedValue<std::string>("icon-ship", "");
-        p.customBall = moreIcons->getSavedValue<std::string>("icon-ball", "");
-        p.customBird = moreIcons->getSavedValue<std::string>("icon-ufo", "");
-        p.customDart = moreIcons->getSavedValue<std::string>("icon-wave", "");
-        p.customRobot = moreIcons->getSavedValue<std::string>("icon-robot", "");
-        p.customSpider = moreIcons->getSavedValue<std::string>("icon-spider", "");
-        p.customSwing = moreIcons->getSavedValue<std::string>("icon-swing", "");
-        p.customJetpack = moreIcons->getSavedValue<std::string>("icon-jetpack", "");
+    // Legge il nome reale delle icone personalizzate tramite l'API di More Icons
+    if (more_icons::isLoaded()) {
+        auto getCustomName = [](IconType type) -> std::string {
+            if (auto info = more_icons::activeIcon(type, false)) {
+                return info->getName();
+            }
+            return "";
+        };
+
+        p.customCube = getCustomName(IconType::Cube);
+        p.customShip = getCustomName(IconType::Ship);
+        p.customBall = getCustomName(IconType::Ball);
+        p.customBird = getCustomName(IconType::Ufo);
+        p.customDart = getCustomName(IconType::Wave);
+        p.customRobot = getCustomName(IconType::Robot);
+        p.customSpider = getCustomName(IconType::Spider);
+        p.customSwing = getCustomName(IconType::Swing);
+        p.customJetpack = getCustomName(IconType::Jetpack);
     }
 
     return p;
@@ -80,35 +88,50 @@ void PresetManager::applyPreset(size_t index) {
     gm->setPlayerColor3(p.colorGlow);
     gm->setPlayerGlow(p.glowEnabled);
 
-    if (auto moreIcons = Loader::get()->getLoadedMod("hiimjustin000.more_icons")) {
-        moreIcons->setSavedValue("icon-cube", p.customCube);
-        moreIcons->setSavedValue("icon-ship", p.customShip);
-        moreIcons->setSavedValue("icon-ball", p.customBall);
-        moreIcons->setSavedValue("icon-ufo", p.customBird);
-        moreIcons->setSavedValue("icon-wave", p.customDart);
-        moreIcons->setSavedValue("icon-robot", p.customRobot);
-        moreIcons->setSavedValue("icon-spider", p.customSpider);
-        moreIcons->setSavedValue("icon-swing", p.customSwing);
-        moreIcons->setSavedValue("icon-jetpack", p.customJetpack);
+    // Applica (o rimuove se vanilla) le icone extra tramite l'API di More Icons
+    if (more_icons::isLoaded()) {
+        auto applyCustom = [](IconType type, std::string const& customName) {
+            IconInfo* info = customName.empty() ? nullptr : more_icons::getIcon(customName, type);
+            more_icons::setIcon(info, type, false);
+        };
+
+        applyCustom(IconType::Cube, p.customCube);
+        applyCustom(IconType::Ship, p.customShip);
+        applyCustom(IconType::Ball, p.customBall);
+        applyCustom(IconType::Ufo, p.customBird);
+        applyCustom(IconType::Wave, p.customDart);
+        applyCustom(IconType::Robot, p.customRobot);
+        applyCustom(IconType::Spider, p.customSpider);
+        applyCustom(IconType::Swing, p.customSwing);
+        applyCustom(IconType::Jetpack, p.customJetpack);
     }
 
-    // Aggiorna visivamente l'anteprima del giocatore e la griglia nel Garage
+    // Aggiorna visivamente l'anteprima del personaggio e la griglia nel Garage
     if (auto garage = CCScene::get()->getChildByType<GJGarageLayer>(0)) {
         auto iconType = gm->m_playerIconType;
+        garage->selectTab(iconType);
+
         if (garage->m_playerObject) {
             int id = p.cube;
+            std::string const* customName = &p.customCube;
             switch (iconType) {
-                case IconType::Ship: id = p.ship; break;
-                case IconType::Ball: id = p.ball; break;
-                case IconType::Ufo: id = p.bird; break;
-                case IconType::Wave: id = p.dart; break;
-                case IconType::Robot: id = p.robot; break;
-                case IconType::Spider: id = p.spider; break;
-                case IconType::Swing: id = p.swing; break;
-                case IconType::Jetpack: id = p.jetpack; break;
-                default: id = p.cube; break;
+                case IconType::Ship: id = p.ship; customName = &p.customShip; break;
+                case IconType::Ball: id = p.ball; customName = &p.customBall; break;
+                case IconType::Ufo: id = p.bird; customName = &p.customBird; break;
+                case IconType::Wave: id = p.dart; customName = &p.customDart; break;
+                case IconType::Robot: id = p.robot; customName = &p.customRobot; break;
+                case IconType::Spider: id = p.spider; customName = &p.customSpider; break;
+                case IconType::Swing: id = p.swing; customName = &p.customSwing; break;
+                case IconType::Jetpack: id = p.jetpack; customName = &p.customJetpack; break;
+                default: id = p.cube; customName = &p.customCube; break;
             }
+
             garage->m_playerObject->updatePlayerFrame(id, iconType);
+            if (more_icons::isLoaded()) {
+                IconInfo* info = customName->empty() ? nullptr : more_icons::getIcon(*customName, iconType);
+                more_icons::updateSimplePlayer(garage->m_playerObject, info);
+            }
+
             garage->m_playerObject->setColor(gm->colorForIdx(p.color1));
             garage->m_playerObject->setSecondColor(gm->colorForIdx(p.color2));
             if (p.glowEnabled) {
@@ -119,7 +142,6 @@ void PresetManager::applyPreset(size_t index) {
             garage->m_playerObject->updateColors();
         }
         garage->updatePlayerColors();
-        garage->selectTab(iconType);
     }
 }
 
