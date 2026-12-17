@@ -1,4 +1,5 @@
 #include "PresetsPopup.hpp"
+#include "MoreIconsAPI.hpp"
 #include <Geode/ui/Notification.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 
@@ -184,29 +185,44 @@ CCNode* PresetsPopup::createPresetRow(size_t index, IconPreset const& preset, fl
     nameLabel->limitLabelWidth(190.f, 0.55f, 0.30f);
     node->addChild(nameLabel);
 
-    // 2. Tutte e 9 le icone del preset con colori e glow salvati
+    // 2. Tutte e 9 le icone del preset (vanilla o custom di More Icons / Cryogen)
     auto gm = GameManager::sharedState();
     auto col1 = gm->colorForIdx(preset.color1);
     auto col2 = gm->colorForIdx(preset.color2);
     auto glowCol = gm->colorForIdx(preset.colorGlow);
+    bool moreIconsLoaded = more_icons::isLoaded();
 
-    std::vector<std::pair<int, IconType>> icons = {
-        {preset.cube, IconType::Cube},
-        {preset.ship, IconType::Ship},
-        {preset.ball, IconType::Ball},
-        {preset.bird, IconType::Ufo},
-        {preset.dart, IconType::Wave},
-        {preset.robot, IconType::Robot},
-        {preset.spider, IconType::Spider},
-        {preset.swing, IconType::Swing},
-        {preset.jetpack, IconType::Jetpack}
+    struct PreviewIcon {
+        int vanillaId;
+        IconType type;
+        std::string_view customName;
+    };
+
+    std::vector<PreviewIcon> icons = {
+        {preset.cube, IconType::Cube, preset.customCube},
+        {preset.ship, IconType::Ship, preset.customShip},
+        {preset.ball, IconType::Ball, preset.customBall},
+        {preset.bird, IconType::Ufo, preset.customBird},
+        {preset.dart, IconType::Wave, preset.customDart},
+        {preset.robot, IconType::Robot, preset.customRobot},
+        {preset.spider, IconType::Spider, preset.customSpider},
+        {preset.swing, IconType::Swing, preset.customSwing},
+        {preset.jetpack, IconType::Jetpack, preset.customJetpack}
     };
 
     float startX = 22.f;
     float spacing = 21.5f;
     for (size_t k = 0; k < icons.size(); ++k) {
-        auto player = SimplePlayer::create(icons[k].first);
-        player->updatePlayerFrame(icons[k].first, icons[k].second);
+        auto player = SimplePlayer::create(icons[k].vanillaId);
+        player->updatePlayerFrame(icons[k].vanillaId, icons[k].type);
+
+        // Se l'icona è personalizzata di More Icons / Cryogen, sostituisce la sprite con quella reale
+        if (moreIconsLoaded && !icons[k].customName.empty()) {
+            if (auto info = more_icons::getIcon(icons[k].customName, icons[k].type)) {
+                more_icons::updateSimplePlayer(player, info);
+            }
+        }
+
         player->setColor(col1);
         player->setSecondColor(col2);
         if (preset.glowEnabled) {
@@ -344,7 +360,7 @@ void PresetsPopup::onAddNew(CCObject*) {
     PresetNamePopup::create("New Preset", "", [this](std::string const& name) {
         PresetManager::get()->addCurrentIconsAsPreset(name);
         this->refreshList();
-        Notification::create("Preset saved!", NotificationIcon::Success)->show();
+        Notification::create("Preset saved! coglione", NotificationIcon::Success)->show();
     })->show();
 }
 
