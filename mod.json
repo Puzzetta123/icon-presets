@@ -1,0 +1,12 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091"
+	},
+	"version": "v1.0.0",
+	"id": "puzzetta123.icon-presets",
+	"name": "Icon Presets",
+	"developer": "Puzzetta123_",
+	"description": "Save, manage, rename, reorder and load unlimited icon presets directly from the Garage. Compatible with custom icon packs like Cryogen."
+}
