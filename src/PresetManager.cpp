@@ -77,7 +77,7 @@ void PresetManager::applyPreset(size_t index) {
     gm->setPlayerJetpack(p.jetpack);
     gm->setPlayerColor(p.color1);
     gm->setPlayerColor2(p.color2);
-    gm->setPlayerGlowColor(p.colorGlow);
+    gm->setPlayerColor3(p.colorGlow);
     gm->setPlayerGlow(p.glowEnabled);
 
     if (auto moreIcons = Loader::get()->getLoadedMod("hiimjustin000.more_icons")) {
